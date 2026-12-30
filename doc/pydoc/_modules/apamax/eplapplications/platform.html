@@ -309,14 +309,6 @@
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_microserviceName</span></div>
 
 
-	<span class="c1"># Check if microservice supports EPL apps (undocumented)</span>
-	<span class="k">def</span> <span class="nf">supportsEPLApps</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-		<span class="k">return</span> <span class="ow">not</span> <span class="p">(</span><span class="s1">&#39;apama-ctrl-smartrules&#39;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">getMicroserviceName</span><span class="p">())</span>
-
-	<span class="c1"># Check if microservice is smartrules-only microservice (undocumented)</span>
-	<span class="k">def</span> <span class="nf">isSmartrulesOnlyMicroservice</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-		<span class="k">return</span> <span class="s1">&#39;apama-ctrl-smartrules&#39;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">getMicroserviceName</span><span class="p">()</span>
-
 	<span class="c1"># Check if microservice is multi-tenant (undocumented)</span>
 	<span class="k">def</span> <span class="nf">isMultiTenantMicroservice</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_isMultiTenantMicroservice</span>

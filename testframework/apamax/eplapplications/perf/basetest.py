@@ -221,10 +221,6 @@ class ApamaC8YPerfBaseTest(ApamaC8YBaseTest):
 
 	def _restartApamaMicroserviceImpl(self):
 		""" Restarts Apama-ctrl microservice and wait for it to come back up. """
-		if self.platform.isSmartrulesOnlyMicroservice():
-			# We cannot restart smartrules microservice
-			self.log.info(f'Cannot restart {self.platform.getMicroserviceName()} microservice as it is not supported.')
-			return
 		self.log.info('Restarting Apama-ctrl microservice')
 		count1 = linecount(self.platform.getApamaLogFile(), 'Microservice restart Microservice .* is being restarted')
 		count2 = linecount(self.platform.getApamaLogFile(), 'httpServer-.*Started receiving messages')
@@ -247,15 +243,16 @@ class ApamaC8YPerfBaseTest(ApamaC8YBaseTest):
 		"""
 		Deactivates all EPL test apps as part of test cleanup.
 		"""
-		if self.platform.supportsEPLApps():
-			eplapps = self.eplapps.getEPLApps(False) or []
-			for app in eplapps:
-				name = app["name"]
-				if name.startswith(self.EPL_APP_PREFIX):
-					try:
-						self.eplapps.update(name, state='inactive')
-					except Exception as e:
-						self.log.info(f"Failed to deactivate app {name}: {e}")
+		# Only the parent tenant of a multi-tenant microservice can list or change EPL apps
+		if not self.platform.isBootstrapTenant: return
+		eplapps = self.eplapps.getEPLApps(False) or []
+		for app in eplapps:
+			name = app["name"]
+			if name.startswith(self.EPL_APP_PREFIX):
+				try:
+					self.eplapps.update(name, state='inactive')
+				except Exception as e:
+					self.log.info(f"Failed to deactivate app {name}: {e}")
 
 
 	def startMeasurementSimulator(self, devices, perDeviceRate, creatorFile, creatorClassName, creatorParams, duration=None, processingMode='CEP', tenant=None):
@@ -568,10 +565,8 @@ class ApamaC8YPerfBaseTest(ApamaC8YBaseTest):
 				return 0
 		try:
 			fieldnames = [PERF_TIMESTAMP, PERF_MEMORY_CORR, PERF_TOTAL_MEMORY_USAGE, PERF_CORR_IQ_SIZE, PERF_CORR_OQ_SIZE, PERF_CORR_SPAW_RATE,
-							PERF_CORR_NUM_OUTPUT_SENT, PERF_CORR_NUM_INPUT_RECEIVED]
-
-			if not self.platform.isSmartrulesOnlyMicroservice():
-				fieldnames.extend([PERF_MEMORY_APCTRL, PERF_CEP_PROXY_REQ_STARTED, PERF_CEP_PROXY_REQ_COMPLETED, PERF_CEP_PROXY_REQ_FAILED])
+							PERF_CORR_NUM_OUTPUT_SENT, PERF_CORR_NUM_INPUT_RECEIVED,
+							PERF_MEMORY_APCTRL, PERF_CEP_PROXY_REQ_STARTED, PERF_CEP_PROXY_REQ_COMPLETED, PERF_CEP_PROXY_REQ_FAILED]
 
 			csv_file = open(f'{self.output}/{OUTFILE_PERF_RAW_DATA}{suffix}.csv', 'w', encoding='utf8')
 			writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
@@ -595,21 +590,20 @@ class ApamaC8YPerfBaseTest(ApamaC8YBaseTest):
 				data[PERF_CORR_SPAW_RATE] = num(corr_status.get('swapPagesRead', 0)) + num(corr_status.get('swapPagesWrite', 0))
 				data[PERF_TOTAL_MEMORY_USAGE] = data[PERF_MEMORY_CORR]
 
-				if not self.platform.isSmartrulesOnlyMicroservice():
-					data[PERF_MEMORY_APCTRL] = num(apctrl_status.get('apama_ctrl_physical_mb', 0))
-					data[PERF_TOTAL_MEMORY_USAGE] = data[PERF_MEMORY_CORR] + data[PERF_MEMORY_APCTRL]
+				data[PERF_MEMORY_APCTRL] = num(apctrl_status.get('apama_ctrl_physical_mb', 0))
+				data[PERF_TOTAL_MEMORY_USAGE] = data[PERF_MEMORY_CORR] + data[PERF_MEMORY_APCTRL]
 
-					cep_proxy_requests_started = 0
-					cep_proxy_requests_completed = 0
-					cep_proxy_requests_failed = 0
-					cep_proxy_request_counts = apctrl_status.get('cep_proxy_request_counts', {})
-					for key in cep_proxy_request_counts.keys():
-						cep_proxy_requests_started += num(cep_proxy_request_counts[key].get('requestsStarted', 0))
-						cep_proxy_requests_completed += num(cep_proxy_request_counts[key].get('requestsCompleted', 0))
-						cep_proxy_requests_failed += num(cep_proxy_request_counts[key].get('requestsFailed', 0))
-					data[PERF_CEP_PROXY_REQ_STARTED] = cep_proxy_requests_started
-					data[PERF_CEP_PROXY_REQ_COMPLETED] = cep_proxy_requests_completed
-					data[PERF_CEP_PROXY_REQ_FAILED] = cep_proxy_requests_failed
+				cep_proxy_requests_started = 0
+				cep_proxy_requests_completed = 0
+				cep_proxy_requests_failed = 0
+				cep_proxy_request_counts = apctrl_status.get('cep_proxy_request_counts', {})
+				for key in cep_proxy_request_counts.keys():
+					cep_proxy_requests_started += num(cep_proxy_request_counts[key].get('requestsStarted', 0))
+					cep_proxy_requests_completed += num(cep_proxy_request_counts[key].get('requestsCompleted', 0))
+					cep_proxy_requests_failed += num(cep_proxy_request_counts[key].get('requestsFailed', 0))
+				data[PERF_CEP_PROXY_REQ_STARTED] = cep_proxy_requests_started
+				data[PERF_CEP_PROXY_REQ_COMPLETED] = cep_proxy_requests_completed
+				data[PERF_CEP_PROXY_REQ_FAILED] = cep_proxy_requests_failed
 
 				writer.writerow(data)
 				csv_file.flush()
@@ -672,9 +666,8 @@ class ApamaC8YPerfBaseTest(ApamaC8YBaseTest):
 				all_metrics = [PERF_MEMORY_CORR, PERF_TOTAL_MEMORY_USAGE, PERF_CORR_IQ_SIZE, PERF_CORR_OQ_SIZE, PERF_CORR_SPAW_RATE,
 						PERF_CORR_NUM_OUTPUT_SENT, PERF_CORR_NUM_INPUT_RECEIVED]
 
-				if not self.platform.isSmartrulesOnlyMicroservice():
-					all_metrics.extend([PERF_MEMORY_APCTRL, PERF_CEP_PROXY_REQ_STARTED,
-						PERF_CEP_PROXY_REQ_COMPLETED, PERF_CEP_PROXY_REQ_FAILED])
+				all_metrics.extend([PERF_MEMORY_APCTRL, PERF_CEP_PROXY_REQ_STARTED,
+					PERF_CEP_PROXY_REQ_COMPLETED, PERF_CEP_PROXY_REQ_FAILED])
 
 				for metric_name in all_metrics:
 					datapoints.setdefault(metric_name, [])
@@ -691,10 +684,8 @@ class ApamaC8YPerfBaseTest(ApamaC8YBaseTest):
 
 		# Extract counter like values to a separate object. We capture difference between first and last value only for these.
 		counter_values = {}
-		names = [PERF_CORR_NUM_INPUT_RECEIVED, PERF_CORR_NUM_OUTPUT_SENT]
-
-		if not self.platform.isSmartrulesOnlyMicroservice():
-			names.extend([PERF_CEP_PROXY_REQ_STARTED, PERF_CEP_PROXY_REQ_COMPLETED, PERF_CEP_PROXY_REQ_FAILED])
+		names = [PERF_CORR_NUM_INPUT_RECEIVED, PERF_CORR_NUM_OUTPUT_SENT, PERF_CEP_PROXY_REQ_STARTED, PERF_CEP_PROXY_REQ_COMPLETED,
+					PERF_CEP_PROXY_REQ_FAILED]
 
 		for name in names:
 			values = datapoints[name]
@@ -929,8 +920,7 @@ class ApamaC8YPerfBaseTest(ApamaC8YBaseTest):
 				queue_data.append(f'[new Date({timestamp_milli}),{iq}, {oq}]')
 
 				memory = float(row[PERF_MEMORY_CORR])
-				if not self.platform.isSmartrulesOnlyMicroservice():
-					memory = f'{memory}, {float(row[PERF_MEMORY_APCTRL])}, {float(row[PERF_TOTAL_MEMORY_USAGE])}'
+				memory = f'{memory}, {float(row[PERF_MEMORY_APCTRL])}, {float(row[PERF_TOTAL_MEMORY_USAGE])}'
 
 				memory_data.append(f'[new Date({timestamp_milli}), {memory}]')
 		queue_time_range = memory_time_range = format_time_range(start_time, end_time)
@@ -951,9 +941,7 @@ class ApamaC8YPerfBaseTest(ApamaC8YBaseTest):
 					cpu_usage_data.append(f'[new Date({timestamp_milli}), {cpu_usage}]')
 		cpu_usage_time_range = format_time_range(start_time, end_time)
 
-		memory_labels = '"time", "Correlator (MB)"'
-		if not self.platform.isSmartrulesOnlyMicroservice():
-			memory_labels = f'{memory_labels}, "Apama Ctrl JVM (MB)", "Total (MB)"'
+		memory_labels = '"time", "Correlator (MB)", "Apama Ctrl JVM (MB)", "Total (MB)"'
 
 		### Generate final report.html file by filling in various details into the table
 		variation_replacements = {
@@ -1068,10 +1056,9 @@ class ApamaC8YPerfBaseTest(ApamaC8YBaseTest):
 		self.assertGrep(logFile, expr='(Java exit 137|exit code 137)', contains=False)
 
 		# Check that no request to /cep from cumulocity failed
-		if not self.platform.isSmartrulesOnlyMicroservice():
-			for file in glob.glob(f'{self.output}/{OUTFILE_PERF_COUNTERS}*.json'):
-				perf_counters = self.read_json(file)
-				self.assertThat('num_failed_cep_requests == 0', num_failed_cep_requests=perf_counters[PERF_CEP_PROXY_REQ_FAILED])
+		for file in glob.glob(f'{self.output}/{OUTFILE_PERF_COUNTERS}*.json'):
+			perf_counters = self.read_json(file)
+			self.assertThat('num_failed_cep_requests == 0', num_failed_cep_requests=perf_counters[PERF_CEP_PROXY_REQ_FAILED])
 
 		# Check that correlator was not swapping
 		for file in glob.glob(f'{self.output}/{OUTFILE_PERF_STATS}*.json'):

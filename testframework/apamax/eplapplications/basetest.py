@@ -429,7 +429,11 @@ class ApamaC8YBaseTest(BaseTest):
 			:type tenant: :class:`~apamax.eplapplications.tenant.CumulocityTenant`, optional
 		"""
 
-		if not self.platform.supportsEPLApps(): return
+		# EPL apps are only available to the bootstrap (parent) tenant of a multi-tenant microservice.
+		# isBootstrapTenant is about the configured tenant, so any other tenant is a child tenant.
+		if not self.platform.isBootstrapTenant: return
+		if (self.platform.isMultiTenantMicroservice() and tenant is not None
+				and tenant.getTenantId() != self.platform.getTenant().getTenantId()): return
 		connection = (tenant or self.platform.getTenant()).getConnection()
 		eplapps = EPLApps(connection)
 		appsToDelete = []

@@ -254,14 +254,6 @@ class CumulocityPlatform(object):
 		""" Get the name of the Apama-ctrl microservice being tested. """
 		return self._microserviceName
 
-	# Check if microservice supports EPL apps (undocumented)
-	def supportsEPLApps(self):
-		return not ('apama-ctrl-smartrules' in self.getMicroserviceName())
-
-	# Check if microservice is smartrules-only microservice (undocumented)
-	def isSmartrulesOnlyMicroservice(self):
-		return 'apama-ctrl-smartrules' in self.getMicroserviceName()
-
 	# Check if microservice is multi-tenant (undocumented)
 	def isMultiTenantMicroservice(self):
 		return self._isMultiTenantMicroservice

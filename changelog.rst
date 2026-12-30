@@ -2,6 +2,10 @@
 Change Log
 ===========
 
+27.356.0
+---------
++ An issue where preparing a child tenant for a test failed with a 403 (Forbidden) error, when testing against a multi-tenant Apama-ctrl microservice, has been resolved. EPL apps are only available to the parent tenant, so the test framework no longer tries to delete them on child tenants.
+
 26.95.0
 ---------
 + The EPL Apps Tools is no longer supported natively on Windows environments. For Windows users, we recommend switching to a WSL-based (Windows Subsystem for Linux) environment using Debian. You may wish to use the [Apama Extension for Visual Studio Code](https://marketplace.visualstudio.com/items?itemName=ApamaCommunity.apama-extensions) for developing EPL apps. 

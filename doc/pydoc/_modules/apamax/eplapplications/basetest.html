@@ -499,7 +499,11 @@
 <span class="sd">			:type tenant: :class:`~apamax.eplapplications.tenant.CumulocityTenant`, optional</span>
 <span class="sd">		&quot;&quot;&quot;</span>
 
-		<span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">platform</span><span class="o">.</span><span class="n">supportsEPLApps</span><span class="p">():</span> <span class="k">return</span>
+		<span class="c1"># EPL apps are only available to the bootstrap (parent) tenant of a multi-tenant microservice.</span>
+		<span class="c1"># isBootstrapTenant is about the configured tenant, so any other tenant is a child tenant.</span>
+		<span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">platform</span><span class="o">.</span><span class="n">isBootstrapTenant</span><span class="p">:</span> <span class="k">return</span>
+		<span class="k">if</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">platform</span><span class="o">.</span><span class="n">isMultiTenantMicroservice</span><span class="p">()</span> <span class="ow">and</span> <span class="n">tenant</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+				<span class="ow">and</span> <span class="n">tenant</span><span class="o">.</span><span class="n">getTenantId</span><span class="p">()</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">platform</span><span class="o">.</span><span class="n">getTenant</span><span class="p">()</span><span class="o">.</span><span class="n">getTenantId</span><span class="p">()):</span> <span class="k">return</span>
 		<span class="n">connection</span> <span class="o">=</span> <span class="p">(</span><span class="n">tenant</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">platform</span><span class="o">.</span><span class="n">getTenant</span><span class="p">())</span><span class="o">.</span><span class="n">getConnection</span><span class="p">()</span>
 		<span class="n">eplapps</span> <span class="o">=</span> <span class="n">EPLApps</span><span class="p">(</span><span class="n">connection</span><span class="p">)</span>
 		<span class="n">appsToDelete</span> <span class="o">=</span> <span class="p">[]</span>
